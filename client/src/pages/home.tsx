@@ -76,6 +76,7 @@ export default function Home() {
             <p className="text-sm text-blue-800 dark:text-blue-200">
               <strong>Voice Recognition Tip:</strong> If voice recognition stops responding during long conversations, click Stop and Start again to restart it.
             </p>
+            <a href="https://ko-fi.com/soundboarder"> Donate </a>
           </div>
         </div>
       </div>
