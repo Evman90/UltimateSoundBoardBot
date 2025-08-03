@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CallSound Pro - Voice-Triggered Sound Clips</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script>
+    tailwind.config = {
+        theme: {
+            extend: {
+                fontFamily: {
+                    'inter': ['Inter', 'sans-serif']
+                },
+                colors: {
+                    'primary': '#1976D2',
+                    'primary-dark': '#1565C0', 
+                    'secondary': '#388E3C',
+                    'accent': '#F57C00',
+                    'surface': '#FFFFFF',
+                    'surface-dark': '#121212',
+                    'error': '#D32F2F'
+                }
+            }
+        },
+        darkMode: 'class'
+    };
+    </script>
+    <style>
+        .waveform {
+            background: linear-gradient(90deg, #1976D2 0%, #42A5F5 50%, #1976D2 100%);
+            background-size: 200% 100%;
+            animation: wave-flow 2s ease-in-out infinite;
+        }
+        
+        .waveform-bar {
+            animation: wave-pulse 1.5s ease-in-out infinite;
+        }
+        
+        @keyframes wave-flow {
+            0%, 100% { background-position: 0% 0%; }
+            50% { background-position: 100% 0%; }
+        }
+        
+        @keyframes wave-pulse {
+            0%, 100% { transform: scaleY(0.3); }
+            50% { transform: scaleY(1); }
+        }
+        
+        .listening-indicator {
+            animation: pulse-glow 2s ease-in-out infinite;
+        }
+        
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 10px rgba(56, 142, 60, 0.3); }
+            50% { box-shadow: 0 0 25px rgba(56, 142, 60, 0.8); }
+        }
+        
+        .trigger-word {
+            transition: all 0.3s ease;
+        }
+        
+        .trigger-word.active {
+            animation: trigger-flash 0.5s ease-in-out;
+        }
+        
+        @keyframes trigger-flash {
+            0%, 100% { background-color: rgba(245, 124, 0, 0.1); }
+            50% { background-color: rgba(245, 124, 0, 0.3); }
+        }
+        
+        .sound-card {
+            transition: all 0.2s ease;
+        }
+        
+        .sound-card:hover {
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body class="font-inter bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
+    <!-- @COMPONENT: Header [navigation and app branding] -->
+    <header class="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
+                        <i class="fas fa-phone-volume text-white text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-gray-900 dark:text-white">CallSound Pro</h1>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">Voice-Triggered Sound Clips</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                    <button data-event="click:toggleDarkMode" class="p-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors">
+                        <i class="fas fa-moon text-lg"></i>
+                    </button>
+                    <button data-event="click:openSettings" class="p-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors">
+                        <i class="fas fa-cog text-lg"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+    <!-- @END_COMPONENT: Header -->
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- @COMPONENT: MainControlPanel [primary voice recognition controls] -->
+            <div class="lg:col-span-2 space-y-6">
+                
+                <!-- Voice Recognition Status Card -->
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border border-gray-200 dark:border-gray-700">
+                    <div class="flex items-center justify-between mb-6">
+                        <h2 class="text-xl font-semibold text-gray-900 dark:text-white">Voice Recognition</h2>
+                        <!-- @STATE: isListening:boolean = false -->
+                        <div class="flex items-center space-x-3">
+                            <span class="text-sm font-medium text-gray-600 dark:text-gray-300" data-bind="status.text">Ready to Listen</span>
+                            <div class="w-3 h-3 bg-gray-400 rounded-full" data-bind="status.indicator"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Main Control Button -->
+                    <div class="text-center mb-6">
+                        <button 
+                            data-event="click:toggleListening" 
+                            data-implementation="Should start/stop voice recognition using Web Speech API"
+                            class="listening-indicator w-24 h-24 bg-secondary hover:bg-green-600 text-white rounded-full flex items-center justify-center shadow-lg transition-all duration-200 mx-auto"
+                        >
+                            <i class="fas fa-microphone text-3xl"></i>
+                        </button>
+                        <p class="text-sm text-gray-600 dark:text-gray-400 mt-3">Click to start listening</p>
+                    </div>
+                    
+                    <!-- Audio Level Visualization -->
+                    <!-- @FUNCTIONALITY: Real-time audio level visualization using Web Audio API -->
+                    <div class="bg-gray-100 dark:bg-gray-700 rounded-lg p-4 mb-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-sm font-medium text-gray-600 dark:text-gray-300">Audio Level</span>
+                            <span class="text-sm text-gray-500 dark:text-gray-400" data-bind="audioLevel.value">-42 dB</span>
+                        </div>
+                        <div class="flex items-end space-x-1 h-16">
+                            <!-- @MAP: Array(20).fill(0).map((_, i) => ( -->
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 20%; animation-delay: 0.1s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 45%; animation-delay: 0.2s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 30%; animation-delay: 0.3s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 60%; animation-delay: 0.4s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 80%; animation-delay: 0.5s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 35%; animation-delay: 0.6s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 55%; animation-delay: 0.7s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 25%; animation-delay: 0.8s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 70%; animation-delay: 0.9s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 40%; animation-delay: 1.0s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 90%; animation-delay: 1.1s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 15%; animation-delay: 1.2s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 50%; animation-delay: 1.3s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 75%; animation-delay: 1.4s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 30%; animation-delay: 1.5s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 45%; animation-delay: 1.6s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 65%; animation-delay: 1.7s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 20%; animation-delay: 1.8s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 85%; animation-delay: 1.9s;"></div>
+                            <div class="waveform-bar bg-primary flex-1 rounded-t" style="height: 35%; animation-delay: 2.0s;"></div>
+                            <!-- @END_MAP )) -->
+                        </div>
+                    </div>
+                    
+                    <!-- Live Transcript -->
+                    <div class="bg-gray-50 dark:bg-gray-900 rounded-lg p-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-sm font-medium text-gray-600 dark:text-gray-300">Live Transcript</span>
+                            <button data-event="click:clearTranscript" class="text-xs text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+                                <i class="fas fa-trash-alt mr-1"></i>Clear
+                            </button>
+                        </div>
+                        <div class="min-h-16 max-h-32 overflow-y-auto">
+                            <p class="text-sm text-gray-700 dark:text-gray-300" data-bind="transcript.text" data-mock="true">
+                                "Hey Google, play my victory sound... I think we need some applause here..."
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Trigger Words Configuration -->
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border border-gray-200 dark:border-gray-700">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Trigger Words & Phrases</h3>
+                        <button 
+                            data-event="click:addTriggerWord" 
+                            class="bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+                        >
+                            <i class="fas fa-plus mr-2"></i>Add Trigger
+                        </button>
+                    </div>
+                    
+                    <div class="space-y-3">
+                        <!-- @MAP: triggerWords.map(trigger => ( -->
+                        <div class="trigger-word flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-3 h-3 bg-secondary rounded-full"></div>
+                                <span class="font-medium text-gray-900 dark:text-white" data-bind="trigger.phrase" data-mock="true">"applause"</span>
+                                <i class="fas fa-arrow-right text-gray-400"></i>
+                                <span class="text-sm text-gray-600 dark:text-gray-400" data-bind="trigger.soundName" data-mock="true">crowd_applause.mp3</span>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <button data-event="click:editTrigger" class="text-gray-500 hover:text-primary transition-colors">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button data-event="click:deleteTrigger" class="text-gray-500 hover:text-error transition-colors">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="trigger-word flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-3 h-3 bg-secondary rounded-full"></div>
+                                <span class="font-medium text-gray-900 dark:text-white" data-bind="trigger.phrase" data-mock="true">"victory"</span>
+                                <i class="fas fa-arrow-right text-gray-400"></i>
+                                <span class="text-sm text-gray-600 dark:text-gray-400" data-bind="trigger.soundName" data-mock="true">victory_horn.wav</span>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <button data-event="click:editTrigger" class="text-gray-500 hover:text-primary transition-colors">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button data-event="click:deleteTrigger" class="text-gray-500 hover:text-error transition-colors">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="trigger-word active flex items-center justify-between p-3 bg-accent bg-opacity-10 rounded-lg border border-accent">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-3 h-3 bg-accent rounded-full animate-pulse"></div>
+                                <span class="font-medium text-gray-900 dark:text-white" data-bind="trigger.phrase" data-mock="true">"drumroll"</span>
+                                <i class="fas fa-arrow-right text-accent"></i>
+                                <span class="text-sm text-accent font-medium" data-bind="trigger.soundName" data-mock="true">drumroll_buildup.mp3</span>
+                                <span class="text-xs bg-accent text-white px-2 py-1 rounded-full">TRIGGERED</span>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <button data-event="click:editTrigger" class="text-gray-500 hover:text-primary transition-colors">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button data-event="click:deleteTrigger" class="text-gray-500 hover:text-error transition-colors">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <!-- @END_MAP )) -->
+                    </div>
+                </div>
+            </div>
+            <!-- @END_COMPONENT: MainControlPanel -->
+
+            <!-- @COMPONENT: SoundLibrary [sound clip management sidebar] -->
+            <div class="space-y-6">
+                
+                <!-- Quick Controls -->
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border border-gray-200 dark:border-gray-700">
+                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Quick Controls</h3>
+                    
+                    <!-- Master Volume -->
+                    <div class="mb-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-sm font-medium text-gray-600 dark:text-gray-300">Master Volume</span>
+                            <span class="text-sm text-gray-500 dark:text-gray-400" data-bind="volume.master">75%</span>
+                        </div>
+                        <div class="relative">
+                            <input 
+                                type="range" 
+                                min="0" 
+                                max="100" 
+                                value="75"
+                                data-event="input:updateMasterVolume"
+                                class="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer slider"
+                            />
+                        </div>
+                    </div>
+                    
+                    <!-- Microphone Sensitivity -->
+                    <div class="mb-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-sm font-medium text-gray-600 dark:text-gray-300">Mic Sensitivity</span>
+                            <span class="text-sm text-gray-500 dark:text-gray-400" data-bind="sensitivity.value">Medium</span>
+                        </div>
+                        <div class="relative">
+                            <input 
+                                type="range" 
+                                min="0" 
+                                max="100" 
+                                value="50"
+                                data-event="input:updateSensitivity"
+                                class="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer slider"
+                            />
+                        </div>
+                    </div>
+                    
+                    <!-- Quick Actions -->
+                    <div class="flex space-x-2">
+                        <button 
+                            data-event="click:stopAllSounds" 
+                            class="flex-1 bg-error hover:bg-red-600 text-white py-2 px-3 rounded-lg text-sm font-medium transition-colors"
+                        >
+                            <i class="fas fa-stop mr-1"></i>Stop All
+                        </button>
+                        <button 
+                            data-event="click:testMode" 
+                            class="flex-1 bg-gray-600 hover:bg-gray-700 text-white py-2 px-3 rounded-lg text-sm font-medium transition-colors"
+                        >
+                            <i class="fas fa-flask mr-1"></i>Test
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Sound Library -->
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border border-gray-200 dark:border-gray-700">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Sound Library</h3>
+                        <button 
+                            data-event="click:uploadSound" 
+                            data-implementation="Should open file picker for MP3/WAV/OGG files"
+                            class="bg-primary hover:bg-primary-dark text-white px-3 py-2 rounded-lg text-sm font-medium transition-colors"
+                        >
+                            <i class="fas fa-upload mr-1"></i>Upload
+                        </button>
+                    </div>
+                    
+                    <!-- Search/Filter -->
+                    <div class="mb-4">
+                        <div class="relative">
+                            <input 
+                                type="text" 
+                                placeholder="Search sounds..." 
+                                data-event="input:filterSounds"
+                                class="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-primary focus:border-transparent"
+                            />
+                            <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                        </div>
+                    </div>
+                    
+                    <!-- Sound Cards -->
+                    <div class="space-y-3 max-h-96 overflow-y-auto">
+                        <!-- @MAP: soundClips.map(sound => ( -->
+                        <div class="sound-card bg-gray-50 dark:bg-gray-700 rounded-lg p-4 border border-gray-200 dark:border-gray-600">
+                            <div class="flex items-center justify-between mb-2">
+                                <h4 class="font-medium text-gray-900 dark:text-white text-sm" data-bind="sound.name" data-mock="true">Crowd Applause</h4>
+                                <div class="flex items-center space-x-1">
+                                    <button 
+                                        data-event="click:previewSound" 
+                                        data-implementation="Should play sound preview with volume control"
+                                        class="text-primary hover:text-primary-dark transition-colors"
+                                    >
+                                        <i class="fas fa-play text-sm"></i>
+                                    </button>
+                                    <button data-event="click:editSound" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors">
+                                        <i class="fas fa-edit text-sm"></i>
+                                    </button>
+                                    <button data-event="click:deleteSound" class="text-gray-500 hover:text-error transition-colors">
+                                        <i class="fas fa-trash-alt text-sm"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                                <span data-bind="sound.duration" data-mock="true">3.2s</span>
+                                <span data-bind="sound.size" data-mock="true">245 KB</span>
+                                <span class="bg-gray-200 dark:bg-gray-600 px-2 py-1 rounded" data-bind="sound.format" data-mock="true">MP3</span>
+                            </div>
+                        </div>
+                        
+                        <div class="sound-card bg-gray-50 dark:bg-gray-700 rounded-lg p-4 border border-gray-200 dark:border-gray-600">
+                            <div class="flex items-center justify-between mb-2">
+                                <h4 class="font-medium text-gray-900 dark:text-white text-sm" data-bind="sound.name" data-mock="true">Victory Horn</h4>
+                                <div class="flex items-center space-x-1">
+                                    <button data-event="click:previewSound" class="text-primary hover:text-primary-dark transition-colors">
+                                        <i class="fas fa-play text-sm"></i>
+                                    </button>
+                                    <button data-event="click:editSound" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors">
+                                        <i class="fas fa-edit text-sm"></i>
+                                    </button>
+                                    <button data-event="click:deleteSound" class="text-gray-500 hover:text-error transition-colors">
+                                        <i class="fas fa-trash-alt text-sm"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                                <span data-bind="sound.duration" data-mock="true">1.8s</span>
+                                <span data-bind="sound.size" data-mock="true">156 KB</span>
+                                <span class="bg-gray-200 dark:bg-gray-600 px-2 py-1 rounded" data-bind="sound.format" data-mock="true">WAV</span>
+                            </div>
+                        </div>
+                        
+                        <div class="sound-card bg-accent bg-opacity-10 border-accent rounded-lg p-4 border-2">
+                            <div class="flex items-center justify-between mb-2">
+                                <h4 class="font-medium text-gray-900 dark:text-white text-sm" data-bind="sound.name" data-mock="true">Drumroll Buildup</h4>
+                                <div class="flex items-center space-x-1">
+                                    <span class="text-xs bg-accent text-white px-2 py-1 rounded-full">PLAYING</span>
+                                    <button data-event="click:stopSound" class="text-accent hover:text-orange-700 transition-colors">
+                                        <i class="fas fa-stop text-sm"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                                <span data-bind="sound.duration" data-mock="true">4.7s</span>
+                                <span data-bind="sound.size" data-mock="true">523 KB</span>
+                                <span class="bg-accent text-white px-2 py-1 rounded" data-bind="sound.format" data-mock="true">MP3</span>
+                            </div>
+                            <div class="mt-2">
+                                <div class="w-full bg-gray-200 dark:bg-gray-600 rounded-full h-1">
+                                    <div class="bg-accent h-1 rounded-full waveform" style="width: 45%"></div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="sound-card bg-gray-50 dark:bg-gray-700 rounded-lg p-4 border border-gray-200 dark:border-gray-600">
+                            <div class="flex items-center justify-between mb-2">
+                                <h4 class="font-medium text-gray-900 dark:text-white text-sm" data-bind="sound.name" data-mock="true">Sad Trombone</h4>
+                                <div class="flex items-center space-x-1">
+                                    <button data-event="click:previewSound" class="text-primary hover:text-primary-dark transition-colors">
+                                        <i class="fas fa-play text-sm"></i>
+                                    </button>
+                                    <button data-event="click:editSound" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors">
+                                        <i class="fas fa-edit text-sm"></i>
+                                    </button>
+                                    <button data-event="click:deleteSound" class="text-gray-500 hover:text-error transition-colors">
+                                        <i class="fas fa-trash-alt text-sm"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                                <span data-bind="sound.duration" data-mock="true">2.1s</span>
+                                <span data-bind="sound.size" data-mock="true">89 KB</span>
+                                <span class="bg-gray-200 dark:bg-gray-600 px-2 py-1 rounded" data-bind="sound.format" data-mock="true">OGG</span>
+                            </div>
+                        </div>
+                        
+                        <div class="sound-card bg-gray-50 dark:bg-gray-700 rounded-lg p-4 border border-gray-200 dark:border-gray-600">
+                            <div class="flex items-center justify-between mb-2">
+                                <h4 class="font-medium text-gray-900 dark:text-white text-sm" data-bind="sound.name" data-mock="true">Air Horn Blast</h4>
+                                <div class="flex items-center space-x-1">
+                                    <button data-event="click:previewSound" class="text-primary hover:text-primary-dark transition-colors">
+                                        <i class="fas fa-play text-sm"></i>
+                                    </button>
+                                    <button data-event="click:editSound" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors">
+                                        <i class="fas fa-edit text-sm"></i>
+                                    </button>
+                                    <button data-event="click:deleteSound" class="text-gray-500 hover:text-error transition-colors">
+                                        <i class="fas fa-trash-alt text-sm"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                                <span data-bind="sound.duration" data-mock="true">1.2s</span>
+                                <span data-bind="sound.size" data-mock="true">67 KB</span>
+                                <span class="bg-gray-200 dark:bg-gray-600 px-2 py-1 rounded" data-bind="sound.format" data-mock="true">WAV</span>
+                            </div>
+                        </div>
+                        <!-- @END_MAP )) -->
+                    </div>
+                </div>
+                
+                <!-- Browser Compatibility Status -->
+                <div class="bg-blue-50 dark:bg-blue-900 rounded-xl p-4 border border-blue-200 dark:border-blue-700">
+                    <div class="flex items-start space-x-3">
+                        <div class="w-6 h-6 bg-blue-500 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                            <i class="fas fa-info text-white text-xs"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-medium text-blue-900 dark:text-blue-100 text-sm mb-1">Browser Support</h4>
+                            <p class="text-xs text-blue-700 dark:text-blue-200">
+                                Web Speech API works best in Chrome/Edge. Safari and Firefox have limited support.
+                            </p>
+                            <div class="mt-2 flex items-center space-x-4 text-xs">
+                                <span class="flex items-center text-green-600 dark:text-green-400">
+                                    <i class="fas fa-check-circle mr-1"></i>Chrome ✓
+                                </span>
+                                <span class="flex items-center text-yellow-600 dark:text-yellow-400">
+                                    <i class="fas fa-exclamation-triangle mr-1"></i>Safari ~
+                                </span>
+                                <span class="flex items-center text-red-600 dark:text-red-400">
+                                    <i class="fas fa-times-circle mr-1"></i>Firefox ✗
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- @END_COMPONENT: SoundLibrary -->
+        </div>
+    </div>
+
+    <!-- @COMPONENT: Modal [for adding/editing trigger words] -->
+    <!-- @STATE: showModal:boolean = false -->
+    <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50 hidden" data-bind="modal.visibility">
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-md w-full">
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Add Trigger Word</h3>
+                    <button data-event="click:closeModal" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                
+                <form data-event="submit:saveTriggerWord" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Trigger Phrase</label>
+                        <input 
+                            type="text" 
+                            placeholder="e.g., applause, victory, drumroll"
+                            data-bind="form.triggerPhrase"
+                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-primary focus:border-transparent"
+                            required
+                        />
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Select Sound</label>
+                        <select 
+                            data-bind="form.selectedSound"
+                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary focus:border-transparent"
+                            required
+                        >
+                            <option value="" data-mock="true">Choose a sound...</option>
+                            <option value="applause" data-mock="true">Crowd Applause</option>
+                            <option value="victory" data-mock="true">Victory Horn</option>
+                            <option value="drumroll" data-mock="true">Drumroll Buildup</option>
+                            <option value="trombone" data-mock="true">Sad Trombone</option>
+                            <option value="airhorn" data-mock="true">Air Horn Blast</option>
+                        </select>
+                    </div>
+                    
+                    <div class="flex items-center space-x-2">
+                        <input 
+                            type="checkbox" 
+                            id="caseSensitive"
+                            data-bind="form.caseSensitive"
+                            class="w-4 h-4 text-primary bg-gray-100 border-gray-300 rounded focus:ring-primary focus:ring-2"
+                        />
+                        <label for="caseSensitive" class="text-sm text-gray-700 dark:text-gray-300">Case sensitive</label>
+                    </div>
+                    
+                    <div class="flex space-x-3 pt-4">
+                        <button 
+                            type="button" 
+                            data-event="click:closeModal"
+                            class="flex-1 bg-gray-200 hover:bg-gray-300 dark:bg-gray-600 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 py-2 px-4 rounded-lg font-medium transition-colors"
+                        >
+                            Cancel
+                        </button>
+                        <button 
+                            type="submit"
+                            data-implementation="Should validate form and add trigger word to configuration"
+                            class="flex-1 bg-primary hover:bg-primary-dark text-white py-2 px-4 rounded-lg font-medium transition-colors"
+                        >
+                            Add Trigger
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: Modal -->
+
+    <script>
+        (function() {
+            // TODO: Implement Web Speech API voice recognition
+            // TODO: Implement audio file upload and management
+            // TODO: Implement trigger word matching with debouncing
+            // TODO: Implement sound playback through device speakers
+            // TODO: Implement microphone permission handling
+            // TODO: Implement local storage for clips and configuration
+            
+            // Mock functionality for demonstration
+            const mockElements = {
+                listeningButton: document.querySelector('[data-event="click:toggleListening"]'),
+                statusText: document.querySelector('[data-bind="status.text"]'),
+                statusIndicator: document.querySelector('[data-bind="status.indicator"]'),
+                transcript: document.querySelector('[data-bind="transcript.text"]'),
+                triggerWords: document.querySelectorAll('.trigger-word'),
+                soundCards: document.querySelectorAll('.sound-card'),
+                modal: document.querySelector('[data-bind="modal.visibility"]')
+            };
+            
+            let isListening = false;
+            let mockTranscripts = [
+                "Hey everyone, this is going great!",
+                "I think we need some applause here...",
+                "That was a victory for sure!",
+                "Let's have a drumroll please...",
+                "This calls for celebration sounds!"
+            ];
+            let transcriptIndex = 0;
+            
+            // Mock listening toggle
+            if (mockElements.listeningButton) {
+                mockElements.listeningButton.addEventListener('click', function() {
+                    isListening = !isListening;
+                    
+                    if (isListening) {
+                        this.classList.add('listening-indicator');
+                        this.querySelector('i').className = 'fas fa-microphone-slash text-3xl';
+                        mockElements.statusText.textContent = 'Listening for trigger words...';
+                        mockElements.statusIndicator.className = 'w-3 h-3 bg-secondary rounded-full animate-pulse';
+                        
+                        // Simulate transcript updates
+                        simulateTranscript();
+                    } else {
+                        this.classList.remove('listening-indicator');
+                        this.querySelector('i').className = 'fas fa-microphone text-3xl';
+                        mockElements.statusText.textContent = 'Ready to Listen';
+                        mockElements.statusIndicator.className = 'w-3 h-3 bg-gray-400 rounded-full';
+                    }
+                });
+            }
+            
+            function simulateTranscript() {
+                if (!isListening) return;
+                
+                setTimeout(() => {
+                    if (isListening && mockElements.transcript) {
+                        mockElements.transcript.textContent = `"${mockTranscripts[transcriptIndex]}"`;
+                        transcriptIndex = (transcriptIndex + 1) % mockTranscripts.length;
+                        
+                        // Simulate trigger word detection
+                        if (Math.random() > 0.6) {
+                            simulateTriggerDetection();
+                        }
+                        
+                        simulateTranscript();
+                    }
+                }, 2000 + Math.random() * 3000);
+            }
+            
+            function simulateTriggerDetection() {
+                const triggerWords = document.querySelectorAll('.trigger-word');
+                const randomTrigger = triggerWords[Math.floor(Math.random() * triggerWords.length)];
+                
+                randomTrigger.classList.add('active');
+                setTimeout(() => {
+                    randomTrigger.classList.remove('active');
+                }, 2000);
+                
+                // Show playing state on random sound card
+                const soundCards = document.querySelectorAll('.sound-card');
+                soundCards.forEach(card => {
+                    card.classList.remove('bg-accent', 'bg-opacity-10', 'border-accent', 'border-2');
+                    card.classList.add('bg-gray-50', 'dark:bg-gray-700', 'border-gray-200', 'dark:border-gray-600');
+                    const playingBadge = card.querySelector('[class*="PLAYING"]');
+                    if (playingBadge) playingBadge.remove();
+                });
+                
+                const randomCard = soundCards[Math.floor(Math.random() * soundCards.length)];
+                if (randomCard) {
+                    randomCard.classList.remove('bg-gray-50', 'dark:bg-gray-700', 'border-gray-200', 'dark:border-gray-600');
+                    randomCard.classList.add('bg-accent', 'bg-opacity-10', 'border-accent', 'border-2');
+                }
+            }
+            
+            // Modal functionality
+            const modal = document.querySelector('[data-bind="modal.visibility"]');
+            const addTriggerBtn = document.querySelector('[data-event="click:addTriggerWord"]');
+            const closeModalBtns = document.querySelectorAll('[data-event="click:closeModal"]');
+            
+            if (addTriggerBtn) {
+                addTriggerBtn.addEventListener('click', () => {
+                    modal.classList.remove('hidden');
+                });
+            }
+            
+            closeModalBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    modal.classList.add('hidden');
+                });
+            });
+            
+            // Click outside modal to close
+            if (modal) {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) {
+                        modal.classList.add('hidden');
+                    }
+                });
+            }
+            
+            // Form submission
+            const form = document.querySelector('[data-event="submit:saveTriggerWord"]');
+            if (form) {
+                form.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    // TODO: Add trigger word to configuration
+                    modal.classList.add('hidden');
+                    form.reset();
+                });
+            }
+            
+            // Stop all sounds functionality
+            const stopAllBtn = document.querySelector('[data-event="click:stopAllSounds"]');
+            if (stopAllBtn) {
+                stopAllBtn.addEventListener('click', () => {
+                    // Reset all sound cards to default state
+                    const soundCards = document.querySelectorAll('.sound-card');
+                    soundCards.forEach(card => {
+                        card.classList.remove('bg-accent', 'bg-opacity-10', 'border-accent', 'border-2');
+                        card.classList.add('bg-gray-50', 'dark:bg-gray-700', 'border-gray-200', 'dark:border-gray-600');
+                    });
+                });
+            }
+            
+            // Volume control mock
+            const volumeSlider = document.querySelector('[data-event="input:updateMasterVolume"]');
+            if (volumeSlider) {
+                volumeSlider.addEventListener('input', (e) => {
+                    const volumeDisplay = document.querySelector('[data-bind="volume.master"]');
+                    if (volumeDisplay) {
+                        volumeDisplay.textContent = e.target.value + '%';
+                    }
+                });
+            }
+        })();
+    </script>
+</body>
+</html>
